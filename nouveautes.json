@@ -1,5 +1,31 @@
 [
   {
+    "version": "2026-11-30",
+    "date": "2026-11-30",
+    "titre": {
+      "fr": "Ton courrier arrive dans ton atelier",
+      "zh": "邮件功能进入你的工作室"
+    },
+    "points": [
+      {
+        "fr": "Un nouvel onglet « Courrier » à côté de Vidéos : ta boîte yuan.cao@atelierdedemain.fr s'ouvre ici, sans autre mot de passe.",
+        "zh": "「视频」旁边多了一个「邮件」标签：你的邮箱 yuan.cao@atelierdedemain.fr 直接在这里打开，不需要别的密码。"
+      },
+      {
+        "fr": "Pour chaque message, une réponse déjà écrite t'est proposée, en français ou en chinois. Tu complètes ce qui est entre crochets, tu relis, et c'est toi qui envoies — rien ne part sans toi.",
+        "zh": "每封邮件都会为你准备好一份回复，法语或中文都可以。你把方括号里的内容补上，读一遍，由你来发送——没有你确认，什么都不会发出。"
+      },
+      {
+        "fr": "Des filtres en couleur : Non lus (doré), Lus (gris), Répondus (vert). Les messages non lus ressortent dans la liste.",
+        "zh": "彩色筛选：未读（金色）、已读（灰色）、已回复（绿色）。未读邮件在列表里一眼就能看到。"
+      },
+      {
+        "fr": "Tu restes connectée 30 jours sur ton appareil : plus besoin de redemander un code WhatsApp chaque jour.",
+        "zh": "在你的设备上会保持登录 30 天：不用每天再要 WhatsApp 验证码了。"
+      }
+    ]
+  },
+  {
     "version": "2026-10-16",
     "date": "2026-10-16",
     "titre": {

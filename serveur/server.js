@@ -49,7 +49,11 @@ const configure = () =>
 /* ---------- petits utilitaires ---------- */
 const sha256 = v => createHash("sha256").update(v).digest("hex");
 const OTP_TTL_MS = 5 * 60_000;
-const SESSION_TTL_MS = 24 * 60 * 60_000;
+/* 30 jours : l'appareil reste reconnu, on ne redemande pas de code chaque jour.
+   Recevoir le code oblige parfois à écrire d'abord au numéro de l'atelier
+   (fenêtre de 24 h imposée par WhatsApp) — autant que ce soit rare.
+   « Se déconnecter » efface la session sur un ordinateur partagé. */
+const SESSION_TTL_MS = 30 * 24 * 60 * 60_000;
 const otps = new Map(); // numéro autorisé → { codeSha256, expiresAt, attempts }
 const fenetres = new Map(); // limitation de débit par ip+action
 
@@ -777,6 +781,9 @@ async function router(req, res, url, ip) {
      de passe de messagerie ne circule, et le laissez-passer vaut 2 minutes. */
   if (req.method === "GET" && chemin === "/api/typo-cao/courrier-pass") {
     const sess = verifierSession(req.headers.authorization);
+    // session ouverte avant le 30/11 : elle ne dit pas qui est connecté
+    if (!sess.tel)
+      throw new ErreurApp(401, "TYPO_CAO_RECONNEXION", "Reconnecte-toi une fois pour ouvrir ton courrier");
     if (!CFG.COURRIER_PONT)
       throw new ErreurApp(503, "COURRIER_ABSENT", "Le service Courrier n'est pas configuré");
     const exp = Date.now() + 120_000;

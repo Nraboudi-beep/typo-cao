@@ -11,6 +11,15 @@
 
 let BASE = "", JETON = "", MOI = null;
 let MESSAGES = [], COURANT = null, FILTRE = "tous", RELEVE = {}, MONTEE = false;
+
+/* Les filtres, et la couleur qui va avec chacun : la même pastille sert de
+   légende dans la barre et de repère sur chaque ligne de la liste. */
+const FILTRES = [
+  ["tous",     () => true],
+  ["nonlus",   m => !m.lu && !m.archive],
+  ["lus",      m => m.lu && !m.repondu && !m.archive],
+  ["repondus", m => !!m.repondu]
+];
 let T = null, LANGUE = () => "fr", APPEL_ATELIER = null;
 
 const $ = id => document.getElementById(id);
@@ -32,7 +41,13 @@ async function api(route, options = {}){
 
 /* ---------- entrée sans seconde connexion ---------- */
 async function entrer(){
-  const p = await APPEL_ATELIER("/courrier-pass");
+  let p;
+  try { p = await APPEL_ATELIER("/courrier-pass"); }
+  catch (e) {
+    const err = new Error(e.code === "TYPO_CAO_RECONNEXION" ? T("cr.reconnexion") : (e.message || T("cr.erreur")));
+    err.reconnexion = e.code === "TYPO_CAO_RECONNEXION";
+    throw err;
+  }
   BASE = String(p.url || BASE).replace(/\/+$/, "");
   const r = await fetch(BASE + "/api/entree-atelier", {
     method: "POST", headers: { "Content-Type": "application/json" },
@@ -40,7 +55,7 @@ async function entrer(){
   }).catch(() => null);
   if (!r) throw new Error(T("cr.erreur"));
   const d = await r.json().catch(() => ({}));
-  if (r.status === 404) throw new Error(T("cr.sansBoite"));
+  if (r.status === 404) throw new Error(T("cr.sansBoite", { tel: d.tel || "?" }));
   if (!r.ok) throw new Error(d.erreur || T("cr.erreur"));
   JETON = d.jeton; MOI = d;
 }
@@ -62,9 +77,9 @@ function squelette(racine){
       <div class="co-liste">
         <div class="co-barre">
           <button type="button" class="ghost small" id="coRelever"></button>
-          <button type="button" class="quiet small" id="coFiltre"></button>
           <span class="co-cpt" id="coCpt"></span>
         </div>
+        <div class="co-filtres" id="coFiltres"></div>
         <div class="co-fil" id="coFil"></div>
       </div>
       <div class="co-lecture">
@@ -99,7 +114,6 @@ function squelette(racine){
 function textes(){
   $("coAide").innerHTML = T("cr.aide", { adresse: ech(MOI ? MOI.adresse : "") });
   $("coRelever").textContent = T("cr.relever");
-  $("coFiltre").textContent = FILTRE === "neufs" ? T("cr.aTraiter") : T("cr.tous");
   $("coRien").textContent = T("cr.rien");
   $("coRetourT").textContent = T("cr.retour");
   $("coRetourRepT").textContent = T("cr.leMessage");
@@ -110,21 +124,29 @@ function textes(){
   const h2 = document.querySelector(".co h2"); if (h2) h2.textContent = T("cr.titre");
 }
 
+function dessinerFiltres(){
+  $("coFiltres").innerHTML = FILTRES.map(([k, f]) =>
+    '<button type="button" class="co-f co-f-' + k + (FILTRE === k ? " on" : "") + '" data-f="' + k + '">'
+    + "<i></i>" + ech(T("cr.f." + k)) + "<b>" + MESSAGES.filter(f).length + "</b></button>"
+  ).join("");
+}
+
 function dessinerListe(){
-  const liste = FILTRE === "neufs" ? MESSAGES.filter(m => !m.repondu && !m.archive) : MESSAGES;
-  $("coCpt").textContent =
-    (FILTRE === "neufs" ? T("cr.nTraiter", { n: liste.length }) : T("cr.compte", { n: liste.length }))
-    + " · " + (RELEVE.derniere ? T("cr.releve", { h: quand(RELEVE.derniere) }) : T("cr.jamais"));
+  dessinerFiltres();
+  const garde = (FILTRES.find(x => x[0] === FILTRE) || FILTRES[0])[1];
+  const liste = MESSAGES.filter(garde);
+  $("coCpt").textContent = RELEVE.derniere ? T("cr.releve", { h: quand(RELEVE.derniere) }) : T("cr.jamais");
   if (!liste.length){
-    $("coFil").innerHTML = '<div class="co-vide">' + ech(FILTRE === "neufs" ? T("cr.videFiltre") : T("cr.vide")) + "</div>";
+    $("coFil").innerHTML = '<div class="co-vide">' + ech(FILTRE === "tous" ? T("cr.vide") : T("cr.videFiltre")) + "</div>";
     return;
   }
   $("coFil").innerHTML = liste.map(m => {
     const g = m.genre && m.genre !== "general" ? T("cr.g." + m.genre) : "";
-    return '<button type="button" class="co-msg' + (m.lu ? "" : " neuf") + (m.repondu || m.archive ? " fait" : "")
+    return '<button type="button" class="co-msg' + (m.lu ? " lu" : " neuf") + (m.repondu ? " repondu" : "") + (m.archive ? " archive" : "")
       + (COURANT && COURANT.uid === m.uid ? " on" : "") + '" data-uid="' + ech(m.uid) + '">'
       + '<span class="l1"><span class="de">' + ech(m.de.nom || m.de.adresse) + "</span>"
       + (g ? '<span class="co-etiq">' + ech(g) + "</span>" : "")
+      + (m.repondu ? '<span class="co-etat">✓ ' + ech(T("cr.repondu")) + "</span>" : "")
       + '<span class="quand">' + quand(m.date) + "</span></span>"
       + '<span class="objet">' + ech(m.objet) + "</span>"
       + '<span class="extrait">' + ech(m.extrait) + "</span></button>";
@@ -228,10 +250,9 @@ async function brancher(){
     $("coArchiver").textContent = etat ? T("cr.desarchiver") : T("cr.archiver");
     dessinerListe();
   };
-  $("coFiltre").onclick = () => {
-    FILTRE = FILTRE === "tous" ? "neufs" : "tous";
-    $("coFiltre").textContent = FILTRE === "neufs" ? T("cr.aTraiter") : T("cr.tous");
-    dessinerListe();
+  $("coFiltres").onclick = e => {
+    const b = e.target.closest(".co-f"); if (!b) return;
+    FILTRE = b.dataset.f; dessinerListe();
   };
   $("coRelever").onclick = async () => {
     $("coRelever").disabled = true;
@@ -251,9 +272,15 @@ window.CourrierAtelier = {
       squelette(racine);
       try { await entrer(); } catch (e) {
         racine.innerHTML = '<section class="co"><h2></h2><p class="hint"></p></section>';
-        racine.querySelector("h2").textContent = t("co.titre");
+        racine.querySelector("h2").textContent = t("cr.titre");
         racine.querySelector(".hint").textContent = e.message;
-        return;
+        if (e.reconnexion && document.getElementById("logoutBtn")) {
+          const b = document.createElement("button");
+          b.type = "button"; b.textContent = t("cr.seReconnecter");
+          b.onclick = () => document.getElementById("logoutBtn").click();
+          racine.querySelector(".co").appendChild(b);
+        }
+        return;   // pas monté : on retentera à la prochaine ouverture de l'onglet
       }
       textes(); await brancher();
       MONTEE = true;
