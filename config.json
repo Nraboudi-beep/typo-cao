@@ -30,6 +30,14 @@
     {
       "id": "argentspire",
       "label": "ArgentSpire"
+    },
+    {
+      "id": "amber-halo-script",
+      "label": "Amber_Halo_Script"
+    },
+    {
+      "id": "pink-diamond-prism",
+      "label": "Pink_Diamond_Prism"
     }
   ],
   "matieres": [
