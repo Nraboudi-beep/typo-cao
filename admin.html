@@ -200,7 +200,7 @@ body.dash .wrap{max-width:1480px}
 .co-msg{display:block;width:100%;max-width:100%;overflow:hidden;text-align:start;
   color:var(--fg);background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;
   padding:11px 12px;min-height:0;letter-spacing:0;font-weight:400;box-shadow:none;cursor:pointer}
-.co-msg:hover{background:rgba(168,124,63,.07)}
+.co-msg:hover{background:rgba(168,124,63,.09)}
 .co-msg.on{background:var(--surface);box-shadow:inset 3px 0 0 var(--gold)}
 .co-msg .l1{display:flex;align-items:baseline;gap:8px;min-width:0}
 .co-msg .de{min-width:0;flex:0 1 auto;font-family:var(--display,Georgia,serif);font-weight:500;font-size:.95rem;
@@ -211,7 +211,33 @@ html[lang="zh-Hans"] .co-msg .de{font-family:inherit}
 .co-msg .quand{margin-inline-start:auto;font-size:.68rem;color:var(--muted);white-space:nowrap;flex:none}
 .co-msg .objet{display:block;font-size:.84rem;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .co-msg .extrait{display:block;font-size:.75rem;color:var(--muted);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.co-msg.fait .objet{text-decoration:line-through;text-decoration-color:var(--line)}
+/* filtres : une pastille de couleur par état, reprise sur chaque ligne */
+.co-filtres{display:flex;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);flex:none;
+  overflow-x:auto;scrollbar-width:none}
+.co-filtres::-webkit-scrollbar{display:none}
+.co-f{flex:none;min-height:var(--ctl-h-sm);padding:0 .8em;gap:.45em;font-size:.74rem;font-weight:500;
+  letter-spacing:.01em;border-radius:999px;background:var(--surface);color:var(--fg);border:1px solid var(--line);box-shadow:none}
+.co-f:hover{background:rgba(168,124,63,.08);border-color:var(--gold);color:var(--fg)}
+.co-f i{width:8px;height:8px;border-radius:50%;flex:none}
+.co-f b{font-weight:600;font-size:.7rem;color:var(--muted)}
+.co-f-tous i{display:none}
+.co-f-nonlus i{background:var(--gold)}
+.co-f-lus i{background:#c4b8a4}
+.co-f-repondus i{background:#3d7a46}
+.co-f.on,.co-f.on:hover{background:#2b2218;color:#fdf9f1;border-color:#2b2218}
+.co-f.on b{color:#e8dcc6}
+
+/* lignes : non lu en relief (filet doré, nom appuyé), lu au calme,
+   répondu marqué en vert, archivé en retrait */
+.co-msg.neuf{background:rgba(168,124,63,.06);box-shadow:inset 3px 0 0 var(--gold)}
+.co-msg.neuf .de{font-weight:600}
+.co-msg.neuf .objet{font-weight:500}
+.co-msg.lu .de::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;
+  background:#c4b8a4;margin-inline-end:7px;vertical-align:middle}
+.co-msg.repondu .de::before{background:#3d7a46}
+.co-msg.archive{opacity:.55}
+.co-etat{flex:none;font-size:.6rem;letter-spacing:.04em;color:#3d7a46;border:1px solid rgba(61,122,70,.35);
+  border-radius:999px;padding:1px 7px;background:rgba(61,122,70,.07)}
 .co-etiq{display:inline-block;flex:none;font-size:.6rem;letter-spacing:.08em;text-transform:uppercase;
   border:1px solid var(--line);border-radius:999px;padding:1px 7px;color:var(--gold-deep);background:var(--surface)}
 .co-vide{padding:34px 18px;text-align:center;color:var(--muted);font-size:.85rem;line-height:1.7}
