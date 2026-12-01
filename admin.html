@@ -302,6 +302,40 @@ html[lang="zh-Hans"] .co-msg .de{font-family:inherit}
 .code-wa .btn{width:100%}
 .code-wa .code-wa-manuel{margin:10px 0 0;font-size:.8rem;text-align:center}
 .code-wa .code-wa-manuel a{color:var(--gold-deep);text-underline-offset:3px}
+
+/* ---------- appareils de confiance ---------- */
+.ap-panneau{max-width:640px}
+.ap-liste{margin:18px 0 6px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.ap-ligne{display:grid;grid-template-columns:40px 1fr auto;gap:14px;align-items:center;padding:14px 16px;border-top:1px solid var(--line)}
+.ap-ligne:first-child{border-top:0}
+.ap-ligne.courant{background:rgba(168,124,63,.07)}
+.ap-ico{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:#f1e8d8;color:var(--gold-deep)}
+.ap-ico svg{width:22px;height:22px}
+.ap-nom{font-weight:500;display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.ap-nom span{overflow-wrap:anywhere}
+.ap-ici{font-size:.62rem;letter-spacing:.06em;text-transform:uppercase;color:#3d7a46;border:1px solid rgba(61,122,70,.35);
+  background:rgba(61,122,70,.07);border-radius:999px;padding:1px 8px;font-weight:600}
+.ap-meta{font-size:.76rem;color:var(--muted);margin-top:3px;line-height:1.5}
+.ap-boutons{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.ap-boutons button{min-height:var(--ctl-h-sm);padding:0 .8em;font-size:.76rem}
+.ap-boutons button.ap-retirer{color:#a33b2e}
+.ap-boutons button.ap-retirer[data-arme]{background:#a33b2e;color:#fff;border-color:#a33b2e}
+.ap-champ{min-width:0;flex:1 1 160px}
+.ap-vide{padding:22px;text-align:center;color:var(--muted);font-size:.88rem}
+.ap-actions{display:flex;justify-content:flex-end;margin-bottom:6px}
+.ap-ajout{display:flex;gap:18px;align-items:center;margin-top:18px;padding:18px;border:1px dashed var(--line);border-radius:12px;background:rgba(168,124,63,.04)}
+.ap-ajout h3{margin:0 0 6px;font-family:var(--display,Georgia,serif);font-weight:500;font-size:1.05rem}
+.ap-ajout .hint{margin:0}
+.ap-qr{flex:none;width:112px;height:112px;padding:6px;background:#fff;border-radius:8px;border:1px solid var(--line)}
+.ap-qr img,.ap-qr canvas{width:100%!important;height:100%!important;display:block}
+.ap-qr:empty{display:none}
+.ap-url{margin:8px 0 0;font-size:.8rem;overflow-wrap:anywhere}
+.ap-url a{color:var(--gold-deep)}
+@media (max-width:560px){
+  .ap-ligne{grid-template-columns:36px 1fr;row-gap:10px}
+  .ap-boutons{grid-column:1 / -1;justify-content:flex-start}
+  .ap-ajout{flex-direction:column;align-items:flex-start}
+}
 </style>
 </head>
 <body>
@@ -358,6 +392,7 @@ html[lang="zh-Hans"] .co-msg .de{font-family:inherit}
       <div class="right row">
         <div class="langues" id="langues" role="group" aria-label="Langue · 语言"><button type="button" data-lang="fr">FR</button><button type="button" data-lang="zh">中文</button></div>
         <a class="ghost" href="./" style="color:var(--gold-deep);font-size:.8rem" data-i18n="dash.voirSite">Voir le site →</a>
+        <button class="quiet small" id="appareilsBtn" type="button" data-i18n="ap.bouton">Mes appareils</button>
         <button class="ghost small" id="logoutBtn" data-i18n="dash.deconnexion">Se déconnecter</button>
       </div>
     </div>
@@ -547,6 +582,28 @@ html[lang="zh-Hans"] .co-msg .de{font-family:inherit}
   </div>
 </div>
 
+<div class="modal-nv" id="apModal" hidden>
+  <div class="nv-panneau ap-panneau">
+    <div class="nv-panneau-tete">
+      <h2 data-i18n="ap.titre"></h2>
+      <button type="button" class="ghost small" id="apClose" data-i18n="nv.fermer"></button>
+    </div>
+    <p class="hint" data-i18n="ap.sous"></p>
+    <div id="apListe" class="ap-liste"></div>
+    <div class="ap-actions">
+      <button type="button" class="quiet small" id="apAutres" data-i18n="ap.autres"></button>
+    </div>
+    <div class="ap-ajout">
+      <div class="ap-qr" id="apQr" aria-hidden="true"></div>
+      <div>
+        <h3 data-i18n="ap.ajoutTitre"></h3>
+        <p class="hint" data-i18n="ap.ajoutTexte"></p>
+        <p class="ap-url"><a id="apUrl" href="./admin.html" target="_blank" rel="noopener"></a></p>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="modal-nv" id="nvModal" hidden>
   <div class="nv-panneau">
     <div class="nv-panneau-tete">
@@ -588,6 +645,7 @@ function appliquerLangue(complet){
     () => { rendreRevues(); rendreVideos(); construireQr(); },
     () => afficherNouveautes(),
     () => { if (window.CourrierAtelier) window.CourrierAtelier.retraduire(); },
+    () => { if (!$("apModal").hidden) chargerAppareils(); },
     () => compteurs()
   ]) { try { f(); } catch {} }
 }
@@ -622,9 +680,18 @@ async function apiAtelier(path, options = {}){
   if (!r.ok){
     const err = new Error((data.error && data.error.message) || data.message || t("err.serveur", { s: r.status }));
     err.code = (data.error && data.error.code) || data.code || "";
+    // session expirée ou appareil retiré de la liste : on revient à la porte, avec la raison
+    if (r.status === 401 && SESSION && /^TYPO_CAO_(SESSION_|APPAREIL_RETIRE)/.test(err.code)) sessionPerdue(err.message);
     throw err;
   }
   return data;
+}
+function sessionPerdue(message){
+  try {
+    localStorage.removeItem("tc_session"); localStorage.removeItem("tc_session_exp");
+    sessionStorage.setItem("tc_msg", message || "");
+  } catch {}
+  location.reload();
 }
 
 /* ---------- API GitHub directe (mode clé, secours) ---------- */
@@ -873,7 +940,7 @@ $("avisSave").onclick = async () => {
 };
 
 /* ---- journal des visites & des tentatives d'entrée (mode serveur) ---- */
-const CONN_CLASSES = { connexion_reussie: "ok", code_envoye: "ok", code_renvoye: "ok", numero_inconnu: "alerte", code_errone: "alerte", code_expire: "", trop_essais: "alerte" };
+const CONN_CLASSES = { connexion_reussie: "ok", code_envoye: "ok", code_renvoye: "ok", appareil_retire: "", numero_inconnu: "alerte", code_errone: "alerte", code_expire: "", trop_essais: "alerte" };
 
 async function chargerJournal(){
   if (MODE !== "serveur") return;
@@ -1045,6 +1112,7 @@ async function ouvrirDash(){
   $("loginView").hidden = true; $("dashView").hidden = false;
   document.body.classList.add("dash");
   $("ongCourrier").hidden = !(COURRIER && MODE === "serveur");
+  $("appareilsBtn").hidden = MODE !== "serveur";
   const h = new Date().getHours();
   $("accueilSalut").textContent = t(h >= 5 && h < 18 ? "dash.salutJour" : "dash.salutSoir");
   let derniere = "accueil";
@@ -1329,7 +1397,7 @@ $("loginBtn").onclick = async () => {
       } else {
         $("loginMsg").textContent = "Validation…";
         const s = await apiAtelier("/verify", { method: "POST", body: JSON.stringify({
-          numero: $("numtel").value, code: $("otp").value.trim()
+          numero: $("numtel").value, code: $("otp").value.trim(), appareil: nomAppareilLocal()
         })});
         SESSION = s.jeton;
         try {
@@ -1359,6 +1427,128 @@ $("loginBtn").onclick = async () => {
   }
   $("loginBtn").disabled = false;
 };
+
+/* ---------- appareils de confiance ---------- */
+// Un nom lisible, déduit du navigateur, que l'on peut renommer ensuite.
+function nomAppareilLocal(){
+  const ua = navigator.userAgent || "";
+  let app = "Appareil", nav = "";
+  if (/iPhone/.test(ua)) app = "iPhone";
+  else if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) app = "iPad";
+  else if (/Android/.test(ua)) app = /Mobile/.test(ua) ? "Android" : "Tablette Android";
+  else if (/Macintosh|Mac OS X/.test(ua)) app = "Mac";
+  else if (/Windows/.test(ua)) app = "PC Windows";
+  else if (/Linux/.test(ua)) app = "Linux";
+  if (/Edg\//.test(ua)) nav = "Edge"; else if (/OPR\//.test(ua)) nav = "Opera";
+  else if (/Firefox\/|FxiOS/.test(ua)) nav = "Firefox"; else if (/CriOS|Chrome\//.test(ua)) nav = "Chrome";
+  else if (/Safari\//.test(ua)) nav = "Safari";
+  return nav ? app + " · " + nav : app;
+}
+const echAp = x => String(x == null ? "" : x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const ICONE_TEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="19" rx="2.3"/><path d="M11 18.6h2"/></svg>';
+const ICONE_ORDI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="5" width="16" height="11" rx="1.6"/><path d="M2.5 19h19"/></svg>';
+const estMobile = nom => /iphone|ipad|android|t[ée]l[ée]phone|phone|手机/i.test(nom);
+const dateAp = iso => new Date(iso).toLocaleDateString(t("gen.locale"), { day: "numeric", month: "short" });
+function vuAp(iso){
+  const j = Math.floor((Date.now() - new Date(iso)) / 864e5);
+  return j < 1 ? t("ap.aujourdhui") : j < 2 ? t("ap.hier") : t("ap.ilya", { n: j });
+}
+
+async function chargerAppareils(){
+  const box = $("apListe");
+  let liste;
+  try { liste = (await apiAtelier("/appareils")).appareils || []; }
+  catch (e) { box.innerHTML = '<div class="ap-vide"></div>'; box.firstChild.textContent = e.message; return; }
+  if (!liste.length) { box.innerHTML = '<div class="ap-vide">' + echAp(t("ap.vide")) + "</div>"; }
+  else box.innerHTML = liste.map(a =>
+    '<div class="ap-ligne' + (a.courant ? " courant" : "") + '" data-id="' + echAp(a.id) + '">'
+    + '<div class="ap-ico">' + (estMobile(a.nom) ? ICONE_TEL : ICONE_ORDI) + "</div>"
+    + '<div><div class="ap-nom"><span>' + echAp(a.nom) + "</span>"
+    + (a.courant ? '<span class="ap-ici">' + echAp(t("ap.ici")) + "</span>" : "") + "</div>"
+    + '<div class="ap-meta">' + echAp(t("ap.meta", { depuis: dateAp(a.creeLe), vu: vuAp(a.vuLe), fin: dateAp(a.expireLe) })) + "</div></div>"
+    + '<div class="ap-boutons"><button type="button" class="quiet ap-renommer">' + echAp(t("ap.renommer")) + "</button>"
+    + '<button type="button" class="quiet ap-retirer">' + echAp(t("ap.retirer")) + "</button></div></div>"
+  ).join("");
+  $("apAutres").hidden = liste.length < 2;
+  $("apAutres").textContent = t("ap.autres");
+}
+
+/* Retirer demande un second clic (pas de fenêtre de confirmation du navigateur). */
+function armer(bouton, texte){
+  if (bouton.dataset.arme) return true;
+  bouton.dataset.arme = "1"; bouton.dataset.avant = bouton.textContent; bouton.textContent = texte;
+  setTimeout(() => { if (bouton.isConnected) { delete bouton.dataset.arme; bouton.textContent = bouton.dataset.avant; } }, 4000);
+  return false;
+}
+
+$("apListe").addEventListener("click", async e => {
+  const ligne = e.target.closest(".ap-ligne"); if (!ligne) return;
+  const id = ligne.dataset.id;
+  if (e.target.closest(".ap-retirer")) {
+    const b = e.target.closest(".ap-retirer");
+    if (!armer(b, t("ap.confirmer"))) return;
+    try {
+      const r = await apiAtelier("/appareils/" + id, { method: "DELETE" });
+      if (r.courant) return sessionPerdue(t("ap.retireCourant"));
+      statusMsg(t("ap.retireOk")); chargerAppareils();
+    } catch (err) { statusMsg(err.message, "err"); }
+  }
+  if (e.target.closest(".ap-renommer")) {
+    const nomBox = ligne.querySelector(".ap-nom"), actuel = nomBox.querySelector("span").textContent;
+    nomBox.innerHTML = '<input type="text" maxlength="60" class="ap-champ"><button type="button" class="small ap-ok"></button>';
+    const champ = nomBox.querySelector("input"); champ.value = actuel; champ.focus(); champ.select();
+    nomBox.querySelector(".ap-ok").textContent = t("ap.enregistrer");
+    const valider = async () => {
+      try { await apiAtelier("/appareils/" + id, { method: "PUT", body: JSON.stringify({ nom: champ.value }) }); }
+      catch (err) { statusMsg(err.message, "err"); }
+      chargerAppareils();
+    };
+    nomBox.querySelector(".ap-ok").onclick = valider;
+    champ.onkeydown = ev => { if (ev.key === "Enter") valider(); if (ev.key === "Escape") chargerAppareils(); };
+  }
+});
+
+$("apAutres").onclick = async () => {
+  if (!armer($("apAutres"), t("ap.confirmer"))) return;
+  try { const r = await apiAtelier("/appareils/autres", { method: "DELETE" }); statusMsg(t("ap.autresOk", { n: r.retires })); }
+  catch (err) { statusMsg(err.message, "err"); }
+  chargerAppareils();
+};
+
+// le code QR ouvre l'atelier sur l'autre appareil (bibliothèque chargée à la demande)
+let qrPromesse = null;
+function chargerQrLib(){
+  if (window.QRCode) return Promise.resolve();
+  if (!qrPromesse) qrPromesse = new Promise((ok, ko) => {
+    const sc = document.createElement("script");
+    sc.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+    sc.onload = ok; sc.onerror = () => { qrPromesse = null; ko(); };
+    document.head.appendChild(sc);
+  });
+  return qrPromesse;
+}
+async function dessinerQrAtelier(){
+  const url = new URL("admin.html", location.href).href;
+  $("apUrl").textContent = url; $("apUrl").href = url;
+  const box = $("apQr");
+  if (box.dataset.fait) return;
+  try {
+    await chargerQrLib();
+    new QRCode(box, { text: url, width: 220, height: 220, colorDark: "#2b2218", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
+    box.dataset.fait = "1";
+  } catch {}
+}
+
+function ouvrirAppareils(){
+  $("apModal").hidden = false;
+  $("apListe").innerHTML = '<div class="ap-vide">…</div>';
+  chargerAppareils(); dessinerQrAtelier();
+}
+function fermerAppareils(){ $("apModal").hidden = true; }
+$("appareilsBtn").onclick = ouvrirAppareils;
+$("apClose").onclick = fermerAppareils;
+$("apModal").addEventListener("click", e => { if (e.target === $("apModal")) fermerAppareils(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("apModal").hidden) fermerAppareils(); });
 
 $("logoutBtn").onclick = () => {
   try {
@@ -1458,6 +1648,7 @@ $("addCollBtn").onclick = async () => {
     // balise anonyme : cette ouverture de la page atelier compte dans le journal
     try { fetch(ATELIER_API + "/visite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ page: "atelier" }), keepalive: true }).catch(() => {}); } catch {}
     $("authFields").hidden = false;
+    try { const m = sessionStorage.getItem("tc_msg"); if (m) { $("loginMsg").textContent = m; sessionStorage.removeItem("tc_msg"); } } catch {}
     let jeton = null, exp = null;
     try { jeton = localStorage.getItem("tc_session"); exp = localStorage.getItem("tc_session_exp"); } catch {}
     if (jeton && exp && new Date(exp) > new Date()){

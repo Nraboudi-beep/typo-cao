@@ -1,5 +1,27 @@
 [
   {
+    "version": "2026-12-01",
+    "date": "2026-12-01",
+    "titre": {
+      "fr": "Tes appareils de confiance",
+      "zh": "你的受信任设备"
+    },
+    "points": [
+      {
+        "fr": "En haut de ton atelier, « Mes appareils » montre où tu es connectée : ton iPhone, ton MacBook… avec la date de connexion et la dernière utilisation.",
+        "zh": "工作室顶部的「我的设备」会显示你在哪些设备上登录：iPhone、MacBook……以及登录日期和最近使用时间。"
+      },
+      {
+        "fr": "Sur ces appareils, tu restes connectée 30 jours sans code. Tu peux les renommer, en retirer un (il est déconnecté tout de suite) ou déconnecter tous les autres d'un coup.",
+        "zh": "在这些设备上 30 天内无需验证码。你可以重命名、移除某台设备（它会立即退出登录），或一键退出其他所有设备。"
+      },
+      {
+        "fr": "Pour ajouter un appareil, scanne le code de cette fenêtre avec ton téléphone et connecte-toi : il apparaît dans la liste.",
+        "zh": "要添加设备，用手机扫描窗口里的二维码并登录：它就会出现在列表中。"
+      }
+    ]
+  },
+  {
     "version": "2026-11-30",
     "date": "2026-11-30",
     "titre": {
