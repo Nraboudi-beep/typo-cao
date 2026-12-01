@@ -295,6 +295,13 @@ html[lang="zh-Hans"] .co-msg .de{font-family:inherit}
   .co-reste{flex:1 1 100%}
   .co-entete,.co-corps,.co-reponse{padding-inline:14px}
 }
+
+/* aide au code : WhatsApp en un geste */
+.code-wa{margin-top:16px;padding:14px 16px;border:1px dashed var(--line);border-radius:10px;background:rgba(168,124,63,.05)}
+.code-wa .hint{margin:0 0 10px}
+.code-wa .btn{width:100%}
+.code-wa .code-wa-manuel{margin:10px 0 0;font-size:.8rem;text-align:center}
+.code-wa .code-wa-manuel a{color:var(--gold-deep);text-underline-offset:3px}
 </style>
 </head>
 <body>
@@ -324,7 +331,11 @@ html[lang="zh-Hans"] .co-msg .de{font-family:inherit}
         <p class="hint" data-i18n="porte.codeAide"></p>
         <label class="f" for="otp" data-i18n="porte.code">Code reçu sur WhatsApp</label>
         <input type="text" id="otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000">
-        <p class="hint" id="codeAide" hidden style="margin-top:14px"><span data-i18n="porte.aide1"></span> <b>+33 7 58 88 29 33</b><span data-i18n="porte.aide2"></span> <a href="#" id="renvoyerCode" data-i18n="porte.aideLien"></a><span data-i18n="porte.aide3"></span></p>
+        <div class="code-wa" id="codeAide" hidden>
+          <p class="hint" data-i18n="porte.waTexte"></p>
+          <a class="btn ghost" id="waCode" href="https://wa.me/33758882933?text=code" target="_blank" rel="noopener" data-i18n="porte.waBouton"></a>
+          <p class="hint code-wa-manuel"><a href="#" id="renvoyerCode" data-i18n="porte.waManuel"></a></p>
+        </div>
       </div>
       <div id="tokenFields" hidden>
         <p class="hint" data-i18n="porte.cleAide"></p>
@@ -862,7 +873,7 @@ $("avisSave").onclick = async () => {
 };
 
 /* ---- journal des visites & des tentatives d'entrée (mode serveur) ---- */
-const CONN_CLASSES = { connexion_reussie: "ok", code_envoye: "ok", numero_inconnu: "alerte", code_errone: "alerte", code_expire: "", trop_essais: "alerte" };
+const CONN_CLASSES = { connexion_reussie: "ok", code_envoye: "ok", code_renvoye: "ok", numero_inconnu: "alerte", code_errone: "alerte", code_expire: "", trop_essais: "alerte" };
 
 async function chargerJournal(){
   if (MODE !== "serveur") return;
@@ -1261,17 +1272,38 @@ function demanderCode(){
   return apiAtelier("/login", { method: "POST", body: JSON.stringify({ numero: $("numtel").value }) });
 }
 
+/* Le code par WhatsApp n'arrive que si l'on a écrit au numéro de l'atelier
+   dans les dernières 24 h (règle de Meta). Le bouton ouvre WhatsApp avec
+   « code » déjà écrit ; au retour sur la page, on redemande le même code,
+   qui passe alors. Montré tout de suite : attendre 30 s ne sert à rien. */
+let retourWhatsApp = 0;
 function montrerAideCode(){
-  $("codeAide").hidden = true;
   clearTimeout(aideTimer);
-  aideTimer = setTimeout(() => { if (etape === "code") $("codeAide").hidden = false; }, 30000);
+  $("codeAide").hidden = etape !== "code";
 }
+async function relancerCode(){
+  try {
+    await apiAtelier("/login", { method: "POST", body: JSON.stringify({ numero: $("numtel").value, relance: true }) });
+    statusMsg(t("porte.waRenvoye"));
+    $("otp").focus();
+  } catch (e) { statusMsg(e.message || t("porte.renvoiKo"), "err"); }
+}
+$("waCode").addEventListener("click", () => { retourWhatsApp = Date.now(); });
+function auRetour(){
+  // on ne relance qu'une fois, et seulement si l'on revient vraiment de WhatsApp
+  if (!retourWhatsApp || document.visibilityState !== "visible" || etape !== "code") return;
+  if (Date.now() - retourWhatsApp < 2500) return;
+  retourWhatsApp = 0;
+  relancerCode();
+}
+document.addEventListener("visibilitychange", auRetour);
+window.addEventListener("focus", auRetour);
 
 $("renvoyerCode").onclick = async (ev) => {
   ev.preventDefault();
   $("loginMsg").textContent = t("porte.renvoi");
   try {
-    await demanderCode();
+    await apiAtelier("/login", { method: "POST", body: JSON.stringify({ numero: $("numtel").value, relance: true }) });
     $("loginMsg").textContent = "";
     statusMsg(t("porte.renvoye"));
     montrerAideCode();

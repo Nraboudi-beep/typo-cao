@@ -54,7 +54,10 @@ const OTP_TTL_MS = 5 * 60_000;
    (fenêtre de 24 h imposée par WhatsApp) — autant que ce soit rare.
    « Se déconnecter » efface la session sur un ordinateur partagé. */
 const SESSION_TTL_MS = 30 * 24 * 60 * 60_000;
-const otps = new Map(); // numéro autorisé → { codeSha256, expiresAt, attempts }
+// numéro autorisé → { codeSha256, code, expiresAt, attempts }
+// Le code en clair ne vit qu'en mémoire, 5 minutes, pour pouvoir renvoyer
+// le même code au lieu d'en créer un nouveau qui invaliderait le premier.
+const otps = new Map();
 const fenetres = new Map(); // limitation de débit par ip+action
 
 function limiteDebit(cle, max, fenetreMs) {
@@ -714,13 +717,26 @@ async function router(req, res, url, ip) {
   if (req.method === "POST" && chemin === "/api/typo-cao/login") {
     if (!limiteDebit(`login|${ip}`, 5, 15 * 60_000))
       throw new ErreurApp(429, "TYPO_CAO_TOO_MANY_ATTEMPTS", "Trop de tentatives, réessaie dans quelques minutes");
-    const { numero } = await lireCorps(req, 4096);
+    const { numero, relance } = await lireCorps(req, 4096);
     const n = normaliserNumero(numero);
     const reponse = { codeEnvoye: true, expireDansSecondes: OTP_TTL_MS / 1000 };
+    /* Relance : la personne vient d'écrire au numéro de l'atelier, la fenêtre
+       de 24 h est ouverte, le message texte passera. On renvoie le MÊME code. */
+    const enCours = n ? otps.get(n) : null;
+    if (relance && enCours && enCours.code && Date.now() < enCours.expiresAt) {
+      envoyerCodeTexte(enCours.code, n);
+      enregistrerConnexion("code_renvoye", ip, n);
+      return reponse;
+    }
     // réponse identique quel que soit le numéro : seuls les numéros de l'atelier reçoivent un code
     if (!n || !CFG.NUMEROS_AUTORISES.includes(n)) { enregistrerConnexion("numero_inconnu", ip, numero); return reponse; }
-    const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
-    otps.set(n, { codeSha256: sha256(code), expiresAt: Date.now() + OTP_TTL_MS, attempts: 0 });
+    /* Jamais deux codes à la fois : tant que le code en cours vaut encore plus
+       d'une minute, on renvoie celui-là. Le premier message, s'il finit par
+       arriver, reste donc bon. */
+    const reutilisable = enCours && enCours.code && enCours.expiresAt - Date.now() > 60_000;
+    const code = reutilisable ? enCours.code : String(randomInt(0, 1_000_000)).padStart(6, "0");
+    if (!reutilisable)
+      otps.set(n, { codeSha256: sha256(code), code, expiresAt: Date.now() + OTP_TTL_MS, attempts: 0 });
     await envoyerCodeWhatsApp(code, n);
     envoyerCodeTexte(code, n); // second canal, sans attendre
     enregistrerConnexion("code_envoye", ip, n);
