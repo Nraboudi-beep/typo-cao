@@ -48,7 +48,9 @@ Le site et l'atelier (HTML/JS) sont en ligne une minute après. **Le serveur**, 
 
 - Numéro WhatsApp autorisé (`TYPO_CAO_WHATSAPP_TO`) + code à 6 chiffres, **5 minutes, usage unique, 5 essais**.
 - **Jamais deux codes à la fois** : tant que le code en cours vaut encore plus d'une minute, toute nouvelle demande renvoie le même.
-- Meta ne livre un message texte que si la personne a écrit au numéro de l'atelier dans les 24 h ; le modèle `typo_cao_code` passe sans cette condition mais n'arrive pas sur le téléphone de Nizar. D'où le bouton « Écrire « code » sur WhatsApp » et la relance automatique au retour sur la page.
+- Le code part depuis le **numéro de l'atelier partagé avec A2D** (+33 7 45 45 69 62, `WHATSAPP_PHONE_NUMBER_ID` dans `/opt/typo-cao/.env`), par le **modèle d'authentification `typo_cao_code`** (langue `fr`, bouton « Copier le code », créé à la main dans WhatsApp Manager : l'outil Meta de Claude ne sait pas créer ce type de modèle). Il arrive dès le premier clic, sans que la personne ait écrit avant. Format Meta : le code va dans le composant `body` **et** dans le composant `button` (`sub_type:"url"`, `index:"0"`).
+- Si Meta refuse le modèle, le même code repart aussitôt en **texte libre**, qui n'arrive que si la personne a écrit au numéro dans les 24 h. L'erreur Meta est journalisée **sans le code** (`docker logs typo-cao`), et le journal de l'atelier note `code_envoye_texte`. Le bouton « Écrire « code » sur WhatsApp » (lien `wa.me` vers ce même numéro) et la relance au retour sur la page (`relance:true`, même code, en texte) restent en secours.
+- L'app Meta est **partagée avec A2D** : sa réception (webhook) appartient à A2D (statuts, STOP, acceptation des devis). **Ne jamais la rediriger** ; Typo Cao n'en a pas besoin.
 - **Appareils de confiance** : chaque connexion enregistre l'appareil (nom lisible, dates — ni IP ni empreinte), le jeton porte son identifiant `d`, session de **30 jours**. « Mes appareils » permet de renommer, retirer (coupé immédiatement), déconnecter tous les autres. Chacun ne voit que ses appareils. Un jeton sans `d` est refusé.
 
 ## Courrier

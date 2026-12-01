@@ -255,7 +255,7 @@ class ErreurApp extends Error {
 }
 
 /* ---------- moteur WhatsApp (API Meta Cloud) ---------- */
-async function envoyerCodeWhatsApp(code, destinataire) {
+async function envoyerWhatsApp(destinataire, message) {
   const r = await fetch(`https://graph.facebook.com/${CFG.WA_API}/${CFG.WA_PHONE_ID}/messages`, {
     method: "POST",
     headers: { Authorization: `Bearer ${CFG.WA_TOKEN}`, "Content-Type": "application/json" },
@@ -263,45 +263,65 @@ async function envoyerCodeWhatsApp(code, destinataire) {
       messaging_product: "whatsapp",
       recipient_type: "individual",
       to: destinataire.slice(1), // E.164 sans le « + »
-      type: "template",
-      template: {
-        name: CFG.WA_TEMPLATE,
-        language: { code: CFG.WA_LANG },
-        components: [
-          { type: "body", parameters: [{ type: "text", text: code }] },
-          { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: code }] },
-        ],
-      },
+      ...message,
     }),
   });
-  if (!r.ok) {
-    const detail = await r.text().catch(() => "");
-    console.error("Envoi WhatsApp refusé :", r.status, detail.slice(0, 300));
+  if (!r.ok) throw new Error(`HTTP ${r.status} ${(await r.text().catch(() => "")).slice(0, 500)}`);
+}
+
+// Réponse de Meta lisible dans les journaux, mais jamais avec le code dedans.
+const sansCode = (texte, code) => String(texte || "").split(code).join("••••••").slice(0, 400);
+
+/* Modèle d'authentification (« Copier le code ») : il arrive toujours, même si
+   la personne n'a jamais écrit au numéro de l'atelier. Format imposé par Meta :
+   le code va dans le corps ET dans le bouton. */
+const messageModele = code => ({
+  type: "template",
+  template: {
+    name: CFG.WA_TEMPLATE,
+    language: { code: CFG.WA_LANG },
+    components: [
+      { type: "body", parameters: [{ type: "text", text: code }] },
+      { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: code }] },
+    ],
+  },
+});
+
+/* Texte libre : WhatsApp ne le délivre que si la personne a écrit au numéro de
+   l'atelier dans les 24 h (sinon Meta l'accepte puis l'abandonne, sans erreur). */
+const messageTexte = code => ({
+  type: "text",
+  text: { body: `Code de connexion à l'atelier Typo Cao : ${code}\nValable 5 minutes. Ne le partage à personne.` },
+});
+
+/**
+ * Envoi du code : le modèle d'abord. Si Meta le refuse (modèle pas encore
+ * approuvé, mauvais compte, jeton sans accès…), on se rabat sur le texte libre,
+ * qui passe dans la fenêtre de 24 h. Rend le canal utilisé : "modele" ou "texte".
+ */
+async function envoyerCodeWhatsApp(code, destinataire) {
+  try {
+    await envoyerWhatsApp(destinataire, messageModele(code));
+    return "modele";
+  } catch (e) {
+    console.error(`Modèle ${CFG.WA_TEMPLATE} refusé par Meta, repli sur le texte :`, sansCode(e.message, code));
+  }
+  try {
+    await envoyerWhatsApp(destinataire, messageTexte(code));
+    return "texte";
+  } catch (e) {
+    console.error("Code en texte refusé par Meta :", sansCode(e.message, code));
     throw new ErreurApp(502, "WHATSAPP_SEND_FAILED", "L'envoi WhatsApp a échoué");
   }
 }
 
-/**
- * Second canal : le même code en texte libre. WhatsApp ne le délivre que si le
- * destinataire a écrit au numéro de l'atelier dans les 24 h (sinon il est
- * accepté puis ignoré, sans erreur). Utile quand le template d'authentification
- * n'atteint pas certains téléphones. Échec silencieux : le template reste la voie principale.
- */
+/* Relance : la personne vient d'écrire au numéro de l'atelier, la fenêtre de
+   24 h est ouverte, le texte passe. Échec silencieux. */
 async function envoyerCodeTexte(code, destinataire) {
   try {
-    await fetch(`https://graph.facebook.com/${CFG.WA_API}/${CFG.WA_PHONE_ID}/messages`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${CFG.WA_TOKEN}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        recipient_type: "individual",
-        to: destinataire.slice(1),
-        type: "text",
-        text: { body: `Code de connexion à l'atelier Typo Cao : ${code}\nValable 5 minutes. Ne le partage à personne.` },
-      }),
-    });
+    await envoyerWhatsApp(destinataire, messageTexte(code));
   } catch (e) {
-    console.error("Envoi du code en texte impossible :", e.message);
+    console.error("Code en texte refusé par Meta :", sansCode(e.message, code));
   }
 }
 
@@ -777,9 +797,8 @@ async function router(req, res, url, ip) {
     const code = reutilisable ? enCours.code : String(randomInt(0, 1_000_000)).padStart(6, "0");
     if (!reutilisable)
       otps.set(n, { codeSha256: sha256(code), code, expiresAt: Date.now() + OTP_TTL_MS, attempts: 0 });
-    await envoyerCodeWhatsApp(code, n);
-    envoyerCodeTexte(code, n); // second canal, sans attendre
-    enregistrerConnexion("code_envoye", ip, n);
+    const canal = await envoyerCodeWhatsApp(code, n);
+    enregistrerConnexion(canal === "modele" ? "code_envoye" : "code_envoye_texte", ip, n);
     return reponse;
   }
 

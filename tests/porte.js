@@ -25,7 +25,7 @@ const ok=(l,c)=>console.log((c?'OK  ':'KO  ')+l);const APPELS=[];
  await page.fill('#numtel','06 65 43 33 14');await page.click('#loginBtn');await page.waitForTimeout(500);
  ok('aide WhatsApp visible tout de suite (plus d\'attente de 30 s)',await page.locator('#codeAide').isVisible());
  const href=await page.locator('#waCode').getAttribute('href');
- ok('le bouton ouvre WhatsApp avec « code » déjà écrit : '+href,href==='https://wa.me/33758882933?text=code');
+ ok('le bouton ouvre WhatsApp avec « code » déjà écrit : '+href,href==='https://wa.me/33745456962?text=code');
  await page.screenshot({path:path.join(TMP,'porte.png')});
  const [wa]=await Promise.all([ctx.waitForEvent('page'),page.click('#waCode')]);
  await page.waitForTimeout(3000);await wa.close();await page.bringToFront();
