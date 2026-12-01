@@ -22,6 +22,10 @@
       {
         "fr": "Tu restes connectée 30 jours sur ton appareil : plus besoin de redemander un code WhatsApp chaque jour.",
         "zh": "在你的设备上会保持登录 30 天：不用每天再要 WhatsApp 验证码了。"
+      },
+      {
+        "fr": "Recevoir ton code est plus simple : un bouton ouvre WhatsApp avec « code » déjà écrit, tu l'envoies, et en revenant sur la page ton code arrive tout seul. C'est toujours le même code, jamais deux à la fois.",
+        "zh": "收验证码更简单了：一个按钮会打开 WhatsApp 并写好「code」，你发送后回到页面，验证码就会自动发来。始终是同一个验证码，不会同时出现两个。"
       }
     ]
   },
