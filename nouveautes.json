@@ -1,5 +1,27 @@
 [
   {
+    "version": "2026-12-01-code",
+    "date": "2026-12-01",
+    "titre": {
+      "fr": "Ton code de connexion arrive tout seul",
+      "zh": "登录验证码直接送达"
+    },
+    "points": [
+      {
+        "fr": "Quand tu demandes à entrer dans ton atelier, le code arrive maintenant directement sur ton WhatsApp, même si tu n'as rien écrit à l'atelier avant.",
+        "zh": "当你申请进入工作室时，验证码现在会直接发到你的 WhatsApp，即使你之前没有给工作室发过任何消息。"
+      },
+      {
+        "fr": "Le message a un bouton « Copier le code » : touche-le, puis colle le code ici.",
+        "zh": "消息里有一个「Copier le code」（复制验证码）按钮：点一下，然后把验证码粘贴到这里。"
+      },
+      {
+        "fr": "Le code reste valable 5 minutes. Le bouton « Écrire « code » sur WhatsApp » reste là en secours, si un jour le message tardait.",
+        "zh": "验证码 5 分钟内有效。如果哪天消息迟迟没到，「在 WhatsApp 发送『code』」按钮仍然可以备用。"
+      }
+    ]
+  },
+  {
     "version": "2026-12-01",
     "date": "2026-12-01",
     "titre": {

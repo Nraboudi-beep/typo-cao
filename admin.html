@@ -367,7 +367,7 @@ html[lang="zh-Hans"] .co-msg .de{font-family:inherit}
         <input type="text" id="otp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000">
         <div class="code-wa" id="codeAide" hidden>
           <p class="hint" data-i18n="porte.waTexte"></p>
-          <a class="btn ghost" id="waCode" href="https://wa.me/33758882933?text=code" target="_blank" rel="noopener" data-i18n="porte.waBouton"></a>
+          <a class="btn ghost" id="waCode" href="https://wa.me/33745456962?text=code" target="_blank" rel="noopener" data-i18n="porte.waBouton"></a>
           <p class="hint code-wa-manuel"><a href="#" id="renvoyerCode" data-i18n="porte.waManuel"></a></p>
         </div>
       </div>
@@ -940,7 +940,7 @@ $("avisSave").onclick = async () => {
 };
 
 /* ---- journal des visites & des tentatives d'entrée (mode serveur) ---- */
-const CONN_CLASSES = { connexion_reussie: "ok", code_envoye: "ok", code_renvoye: "ok", appareil_retire: "", numero_inconnu: "alerte", code_errone: "alerte", code_expire: "", trop_essais: "alerte" };
+const CONN_CLASSES = { connexion_reussie: "ok", code_envoye: "ok", code_envoye_texte: "", code_renvoye: "ok", appareil_retire: "", numero_inconnu: "alerte", code_errone: "alerte", code_expire: "", trop_essais: "alerte" };
 
 async function chargerJournal(){
   if (MODE !== "serveur") return;
