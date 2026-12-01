@@ -306,10 +306,45 @@ async function envoyerCodeTexte(code, destinataire) {
 }
 
 /* ---------- sessions ---------- */
-function creerJeton(tel) {
-  const exp = Date.now() + SESSION_TTL_MS;
-  // le numéro est conservé pour savoir de quelle boîte aux lettres il s'agit
-  const payload = Buffer.from(JSON.stringify({ u: "atelier", tel: String(tel || ""), exp })).toString("base64url");
+/* ---------- appareils de confiance ----------
+ * Chaque connexion réussie enregistre l'appareil (un nom lisible, rien de plus :
+ * ni adresse IP, ni empreinte). Le jeton de session porte l'identifiant de cet
+ * appareil ; le retirer de la liste le déconnecte à sa prochaine requête.
+ * Chaque personne ne voit et ne gère que ses propres appareils. */
+const APPAREILS_FICHIER = path.join(CFG.DATA_DIR, "appareils.json");
+const APPAREILS_MAX = 10;
+let appareils = (() => {
+  try { const l = JSON.parse(fs.readFileSync(APPAREILS_FICHIER, "utf8")); return Array.isArray(l) ? l : []; }
+  catch { return []; }
+})();
+function sauverAppareils() {
+  try { fs.mkdirSync(CFG.DATA_DIR, { recursive: true }); fs.writeFileSync(APPAREILS_FICHIER, JSON.stringify(appareils, null, 1)); }
+  catch (e) { console.error("appareils :", e.message); }
+}
+function purgerAppareils() {
+  const avant = appareils.length;
+  appareils = appareils.filter(a => a.expireLe > Date.now());
+  if (appareils.length !== avant) sauverAppareils();
+}
+const nomAppareil = x => String(x || "").replace(/[<>"]/g, "").replace(/\s+/g, " ").trim().slice(0, 60) || "Appareil";
+function enregistrerAppareil(tel, nom) {
+  purgerAppareils();
+  const maintenant = Date.now();
+  const a = { id: randomUUID(), tel, nom: nomAppareil(nom), creeLe: maintenant, vuLe: maintenant, expireLe: maintenant + SESSION_TTL_MS };
+  appareils.push(a);
+  // au-delà de 10 appareils pour une même personne, le moins utilisé est retiré
+  const miens = appareils.filter(x => x.tel === tel).sort((x, y) => x.vuLe - y.vuLe);
+  while (miens.length > APPAREILS_MAX) { const v = miens.shift(); appareils = appareils.filter(x => x.id !== v.id); }
+  sauverAppareils();
+  return a;
+}
+const versClient = (a, courant) => ({ id: a.id, nom: a.nom, creeLe: new Date(a.creeLe).toISOString(),
+  vuLe: new Date(a.vuLe).toISOString(), expireLe: new Date(a.expireLe).toISOString(), courant: a.id === courant });
+
+function creerJeton(tel, appareil) {
+  const exp = appareil.expireLe;
+  // le numéro dit quelle boîte aux lettres ouvrir ; d, quel appareil de confiance
+  const payload = Buffer.from(JSON.stringify({ u: "atelier", tel: String(tel || ""), d: appareil.id, exp })).toString("base64url");
   const sig = createHmac("sha256", CFG.SESSION_SECRET).update(payload).digest("base64url");
   return { jeton: `${payload}.${sig}`, expireLe: new Date(exp).toISOString() };
 }
@@ -327,6 +362,11 @@ function verifierSession(enTete) {
   catch { throw new ErreurApp(401, "TYPO_CAO_SESSION_INVALID", "Session invalide, reconnecte-toi"); }
   if (!p.exp || Date.now() > p.exp)
     throw new ErreurApp(401, "TYPO_CAO_SESSION_EXPIRED", "Session expirée, reconnecte-toi");
+  // une session sans appareil date d'avant la liste des appareils : on la renouvelle
+  if (!p.d) throw new ErreurApp(401, "TYPO_CAO_SESSION_EXPIRED", "Session expirée, reconnecte-toi");
+  const app = appareils.find(x => x.id === p.d && x.tel === p.tel);
+  if (!app) throw new ErreurApp(401, "TYPO_CAO_APPAREIL_RETIRE", "Cet appareil a été retiré de la liste, reconnecte-toi");
+  if (Date.now() - app.vuLe > 3600_000) { app.vuLe = Date.now(); sauverAppareils(); }   // « vu le », à l'heure près
   return p;
 }
 
@@ -744,7 +784,7 @@ async function router(req, res, url, ip) {
   }
 
   if (req.method === "POST" && chemin === "/api/typo-cao/verify") {
-    const { numero, code } = await lireCorps(req, 4096);
+    const { numero, code, appareil } = await lireCorps(req, 4096);
     const n = normaliserNumero(numero);
     const otp = n ? otps.get(n) : null;
     if (!otp || !/^\d{6}$/.test(String(code || ""))) {
@@ -769,7 +809,7 @@ async function router(req, res, url, ip) {
     }
     otps.delete(n);
     enregistrerConnexion("connexion_reussie", ip, n);
-    return creerJeton(n);
+    return creerJeton(n, enregistrerAppareil(n, appareil));
   }
 
   if (req.method === "POST" && chemin === "/api/typo-cao/avis") {
@@ -789,6 +829,36 @@ async function router(req, res, url, ip) {
     await ghEcrire("avis.json", Buffer.from(JSON.stringify(liste.slice(-500), null, 2)).toString("base64"), "Nouvel avis client (en attente de validation)");
     res.statusCode = 201;
     return { merci: true };
+  }
+
+  /* ---------- appareils de confiance : liste, renommer, retirer ---------- */
+  if (chemin === "/api/typo-cao/appareils" && req.method === "GET") {
+    const sess = verifierSession(req.headers.authorization);
+    purgerAppareils();
+    return { appareils: appareils.filter(a => a.tel === sess.tel).sort((x, y) => y.vuLe - x.vuLe).map(a => versClient(a, sess.d)) };
+  }
+  if (chemin === "/api/typo-cao/appareils/autres" && req.method === "DELETE") {
+    const sess = verifierSession(req.headers.authorization);
+    const n0 = appareils.length;
+    appareils = appareils.filter(a => a.tel !== sess.tel || a.id === sess.d);
+    sauverAppareils();
+    if (n0 !== appareils.length) enregistrerConnexion("appareil_retire", ip, sess.tel);
+    return { retires: n0 - appareils.length };
+  }
+  const mApp = chemin.match(/^\/api\/typo-cao\/appareils\/([0-9a-f-]{36})$/);
+  if (mApp && (req.method === "DELETE" || req.method === "PUT")) {
+    const sess = verifierSession(req.headers.authorization);
+    const a = appareils.find(x => x.id === mApp[1] && x.tel === sess.tel);   // jamais l'appareil de quelqu'un d'autre
+    if (!a) throw new ErreurApp(404, "APPAREIL_INTROUVABLE", "Appareil introuvable");
+    if (req.method === "PUT") {
+      const { nom } = await lireCorps(req, 2048);
+      a.nom = nomAppareil(nom); sauverAppareils();
+      return versClient(a, sess.d);
+    }
+    appareils = appareils.filter(x => x.id !== a.id);
+    sauverAppareils();
+    enregistrerConnexion("appareil_retire", ip, sess.tel);
+    return { retire: true, courant: a.id === sess.d };
   }
 
   /* Laissez-passer pour le service Courrier.
