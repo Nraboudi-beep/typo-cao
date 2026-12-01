@@ -7,3 +7,4 @@ shot_*.png
 test_moteur.js
 manifest.json
 test_admin.js
+tests/node_modules/
