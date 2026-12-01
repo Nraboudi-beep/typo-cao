@@ -6,6 +6,9 @@ const ROOT=path.resolve(__dirname,'..');
 const COURRIER=process.env.COURRIER_DIR||path.resolve(__dirname,'..','..','courrier');
 const TMP=path.join(os.tmpdir(),'typo-cao-tests',path.basename(__filename,'.js'));require('fs').rmSync(TMP,{recursive:true,force:true});require('fs').mkdirSync(TMP,{recursive:true});  // chaque test repart de zéro
 const NAV=process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{};
+// le vrai service de courrier tourne pendant ce test : ses dépendances doivent être installées
+try { require.resolve('mailparser', { paths: [path.join(COURRIER, 'serveur')] }); }
+catch { console.log('KO  dépendances du courrier absentes : lancer  npm ci --omit=dev  dans ' + path.join(COURRIER, 'serveur')); process.exit(1); }
 /* Onglet Courrier : filtres colorés, erreurs explicites. Vrai service courrier
    derrière (IMAP/SMTP simulés), serveur de l'atelier simulé. */
 const {chromium}=require('playwright');

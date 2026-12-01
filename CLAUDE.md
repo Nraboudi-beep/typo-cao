@@ -57,8 +57,10 @@ Service séparé (dépôt `Nraboudi-beep/courrier`). Le pont : l'atelier demande
 
 ## Tests
 
+Première fois (PowerShell, depuis `tests`) :
+
 ```
-cd tests && npm install && npx playwright install chromium && node lancer.js
+npm install; npx playwright install chromium; cd ..\..\courrier\serveur; npm ci --omit=dev; cd ..\..\typo-cao\tests
 ```
 
-Le dépôt `courrier` doit être cloné à côté (`..\..\courrier`), ou indiqué par `COURRIER_DIR`. WhatsApp et GitHub sont simulés : aucun message réel ne part. **Toujours regarder une capture d'écran** en plus des tests : un texte crème sur fond crème passait tous les tests fonctionnels.
+Puis `node lancer.js` (ou `node lancer.js onglet.js` pour un seul fichier). Le dépôt `courrier` doit être cloné à côté (`..\..\courrier`), ou indiqué par `COURRIER_DIR` : le test de l'onglet Courrier démarre le vrai service, il lui faut ses dépendances. WhatsApp et GitHub sont simulés : aucun message réel ne part. **Toujours regarder une capture d'écran** en plus des tests : un texte crème sur fond crème passait tous les tests fonctionnels.

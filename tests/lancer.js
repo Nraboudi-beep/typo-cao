@@ -12,7 +12,7 @@ for (const f of fichiers) {
   for (const l of lignes) console.log("  " + l);
   ok += lignes.filter(l => l.startsWith("OK")).length;
   ko += lignes.filter(l => l.startsWith("KO") || /Error/.test(l)).length;
-  if (r.status !== 0 && !lignes.some(l => /Error/.test(l))) { console.log("  KO  arrêt anormal (code " + r.status + ")"); ko++; }
+  if (r.status !== 0 && !lignes.some(l => /^KO|Error/.test(l))) { console.log("  KO  arrêt anormal (code " + r.status + ")"); ko++; }
 }
 console.log(`\n${ok} vérifications réussies, ${ko} en échec`);
 process.exit(ko ? 1 : 0);
