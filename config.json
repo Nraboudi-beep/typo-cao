@@ -42,6 +42,14 @@
     {
       "id": "rose-dot-matrix-script",
       "label": "Rose_Dot_Matrix_Script"
+    },
+    {
+      "id": "01-prism-script",
+      "label": "01_Prism_Script"
+    },
+    {
+      "id": "02-neo-script",
+      "label": "02_Neo_Script"
     }
   ],
   "matieres": [
