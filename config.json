@@ -94,6 +94,10 @@
     {
       "id": "01-fuchsia-jewel",
       "label": "01_Fuchsia_Jewel"
+    },
+    {
+      "id": "02-solar-scanline",
+      "label": "02_Solar_Scanline"
     }
   ],
   "matieres": [
