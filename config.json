@@ -98,6 +98,14 @@
     {
       "id": "02-solar-scanline",
       "label": "02_Solar_Scanline"
+    },
+    {
+      "id": "04-sks-stack",
+      "label": "04_SKS_Stack"
+    },
+    {
+      "id": "05-london-coral",
+      "label": "05_London_Coral"
     }
   ],
   "matieres": [
